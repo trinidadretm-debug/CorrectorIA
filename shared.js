@@ -9,7 +9,7 @@
     anthropic:  { name: 'Anthropic Claude',          local: false, url: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', needsKey: true },
     gemini:     { name: 'Google Gemini',             local: false, url: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash', needsKey: true },
     openrouter: { name: 'OpenRouter',                local: false, url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', needsKey: true },
-    groq:       { name: 'Groq',                      local: false, url: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', needsKey: true },
+    groq:       { name: 'Groq',                      local: false, url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', needsKey: true },
     custom:     { name: 'Personalizado (compatible OpenAI)', local: false, url: 'http://localhost:8000/v1', model: '', needsKey: false }
   };
 

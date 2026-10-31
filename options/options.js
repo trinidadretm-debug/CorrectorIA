@@ -117,8 +117,17 @@
     const dl = $('modelList');
     dl.replaceChildren(...res.models.map((m) => { const o = document.createElement('option'); o.value = m; return o; }));
     if (!res.models.length) return setResult(r, false, 'No se encontraron modelos.');
-    setResult(r, true, res.models.length + ' modelos encontrados. Haz clic en el campo Modelo para elegir.');
-    if (!$('pModel').value) { $('pModel').value = res.models[0]; provPatch('model', res.models[0]); }
+    const current = $('pModel').value;
+    if (res.models.includes(current)) {
+      setResult(r, true, res.models.length + ' modelos encontrados. Haz clic en el campo Modelo para elegir.');
+      return;
+    }
+    // El modelo actual no está disponible: se usa el recomendado o se vacía el campo para que se vea toda la lista
+    const recommended = CIA.PROVIDERS[s.aiProvider].model;
+    const next = res.models.includes(recommended) ? recommended : (current ? '' : res.models[0]);
+    $('pModel').value = next;
+    provPatch('model', next);
+    setResult(r, true, res.models.length + ' modelos encontrados. ' + (next ? 'Se seleccionó ' + next + '.' : 'Haz clic en el campo Modelo para elegir.'));
   });
 
   $('testAi').addEventListener('click', async () => {

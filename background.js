@@ -71,6 +71,9 @@ async function httpError(res, who) {
     return new Error(who + ': clave API inválida o sin permiso (' + res.status + ').');
   }
   if (res.status === 429) return new Error(who + ': demasiadas peticiones, espera un momento (429).');
+  if (res.status === 404 && /model/i.test(body)) {
+    return new Error(who + ': ese modelo no existe o tu cuenta no tiene acceso. Pulsa "Detectar modelos" en Opciones y elige otro.');
+  }
   return new Error(who + ' respondió ' + res.status + (body ? ': ' + body : ''));
 }
 
@@ -116,12 +119,14 @@ async function chat(settings, system, user, opts) {
           'anthropic-version': '2023-06-01',
           'anthropic-dangerous-direct-browser-access': 'true'
         },
-        body: JSON.stringify({ model, max_tokens: 8192, temperature: opts.temperature ?? 0.4, system, messages: [{ role: 'user', content: user }] }),
+        // Sin temperature: los modelos actuales de Claude responden 400 si se envía
+        body: JSON.stringify({ model, max_tokens: 8192, system, messages: [{ role: 'user', content: user }] }),
         signal
       });
       if (!res.ok) throw await httpError(res, 'Claude');
       data = await res.json();
       failIfCut(data.stop_reason, 'Claude');
+      if (data.stop_reason === 'refusal') throw new Error('Claude rechazó procesar este texto.');
       return stripThinking((data.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
     }
 
@@ -153,6 +158,11 @@ async function chat(settings, system, user, opts) {
     };
     if (model) body.model = model;
     res = await fetch(url + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal });
+    // Algunos modelos no admiten temperature: se reintenta una vez sin ella
+    if (res.status === 400 && /temperature/i.test(await res.clone().text())) {
+      delete body.temperature;
+      res = await fetch(url + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal });
+    }
     if (!res.ok) throw await httpError(res, meta.name);
     data = await res.json();
     failIfCut(((data.choices || [])[0] || {}).finish_reason, meta.name);
@@ -200,7 +210,9 @@ async function listModels(settings, providerId) {
     res = await fetch(url + '/models', { headers, signal });
     if (!res.ok) throw await httpError(res, meta.name);
     data = await res.json();
-    return (data.data || data.models || []).map(m => m.id || m.name).filter(Boolean).sort();
+    // Solo modelos que sirven para escribir, no los de voz, moderación o embeddings
+    return (data.data || data.models || []).map(m => m.id || m.name).filter(Boolean)
+      .filter(m => !/whisper|orpheus|tts|guard|embed|moderation/i.test(m)).sort();
   } catch (e) {
     if (e instanceof TypeError || e.name === 'AbortError') {
       throw new Error('No se pudo conectar con ' + meta.name + ' en ' + url + '.');

@@ -31,7 +31,11 @@ function load(stored, remoteFetch) {
   return { net, store, CIA: vm.runInContext('CIA', ctx), call: (msg, sender) => new Promise((r) => onMsg(msg, sender || PAGE, r)) };
 }
 
-const json = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) });
+const json = (body) => {
+  const r = { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  r.clone = () => r;
+  return r;
+};
 const openaiReply = (content, finish_reason) => async () => json({ choices: [{ finish_reason, message: { content } }] });
 const openai = { aiProvider: 'openai', providers: { openai: { key: 'sk-x' } } };
 const tests = [];
@@ -95,6 +99,33 @@ test('una respuesta cortada es un error', async () => {
   const long = load(openai, openaiReply('ok'));
   assert.strictEqual((await long.call({ type: 'rewrite', text: 'a'.repeat(20001), mode: 'formal', level: 2 })).ok, false);
   assert.strictEqual(long.net.length, 0);
+});
+
+test('Claude no recibe temperature', async () => {
+  const e = load({ aiProvider: 'anthropic', providers: { anthropic: { key: 'k' } } }, async () => json({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }));
+  assert.strictEqual((await e.call({ type: 'rewrite', text: 'x', mode: 'formal', level: 2 })).ok, true);
+  assert.strictEqual('temperature' in JSON.parse(e.net[0].options.body), false);
+});
+
+test('se reintenta sin temperature si el modelo no la admite', async () => {
+  const e = load(openai, async (u, o) => {
+    if ('temperature' in JSON.parse(o.body)) { const r = { ok: false, status: 400, text: async () => 'temperature no admitida' }; r.clone = () => r; return r; }
+    const r = json({ choices: [{ message: { content: 'ok' } }] }); r.clone = () => r; return r;
+  });
+  assert.strictEqual((await e.call({ type: 'rewrite', text: 'x', mode: 'formal', level: 2 })).text, 'ok');
+  assert.strictEqual(e.net.length, 2);
+});
+
+test('un modelo sin acceso da un error útil', async () => {
+  const e = load({ aiProvider: 'groq', providers: { groq: { key: 'k', model: 'llama-3.3-70b-versatile' } } }, async () => {
+    const r = { ok: false, status: 404, text: async () => 'The model does not exist' }; r.clone = () => r; return r;
+  });
+  assert.ok(/Detectar modelos/.test((await e.call({ type: 'rewrite', text: 'x', mode: 'formal', level: 2 })).error));
+});
+
+test('la detección oculta modelos que no escriben', async () => {
+  const e = load({ providers: { groq: { key: 'k' } } }, async () => json({ data: [{ id: 'openai/gpt-oss-20b' }, { id: 'whisper-large-v3' }, { id: 'canopylabs/orpheus-v1-english' }, { id: 'meta-llama/llama-prompt-guard-2-22m' }] }));
+  assert.deepStrictEqual(plain((await e.call({ type: 'listModels', provider: 'groq' }, OPTIONS)).models), ['openai/gpt-oss-20b']);
 });
 
 test('el texto del usuario va delimitado', async () => {
