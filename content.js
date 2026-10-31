@@ -383,8 +383,26 @@ button{font:inherit}
     el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
   }
 
-  /** Reemplaza [start,end) por newText de forma compatible con React, Draft.js, Lexical, etc. */
-  function replaceRange(t, start, end, newText) {
+  // Editores que guardan su propio estado: tocar su HTML directamente los desincroniza
+  const MANAGED_EDITOR = '[data-lexical-editor],[data-slate-editor],.public-DraftEditor-content,.ProseMirror,.ql-editor';
+
+  // Lexical y otros leen el cursor en selectionchange, que llega después, y aplican los cambios también después
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+  const sameText = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+
+  // Lexical descarta los saltos de línea de insertText: con varias líneas se le entrega como un pegado
+  async function insertText(el, text) {
+    if (!el.matches(MANAGED_EDITOR) || !text.includes('\n')) return document.execCommand('insertText', false, text);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true, composed: true }));
+    await settle();
+    return true;
+  }
+
+  /** Reemplaza [start,end) por newText de forma compatible con React, Draft.js, Lexical, etc. Devuelve si quedó bien. */
+  async function replaceRange(t, start, end, newText) {
     const el = t.el;
     suppressInput = true;
     try {
@@ -407,20 +425,23 @@ button{font:inherit}
       const sel = getSel(el);
       sel.removeAllRanges();
       sel.addRange(r);
+      await settle();
       let ok = false;
-      try { ok = document.execCommand('insertText', false, newText); } catch (e) { ok = false; }
+      try { ok = await insertText(el, newText); } catch (e) { ok = false; }
       if (!ok) {
+        if (el.matches(MANAGED_EDITOR)) return false;
         r.deleteContents();
         r.insertNode(document.createTextNode(newText));
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: newText }));
       }
-      return true;
+      await settle();
+      return sameText(getText(t), map.text.slice(0, start) + newText + map.text.slice(end));
     } finally {
       setTimeout(() => { suppressInput = false; }, 0);
     }
   }
 
-  function replaceAllText(t, newText) {
+  async function replaceAllText(t, newText) {
     const el = t.el;
     if (t.kind === 'input') return replaceRange(t, 0, el.value.length, newText);
     suppressInput = true;
@@ -431,24 +452,29 @@ button{font:inherit}
       r.selectNodeContents(el);
       sel.removeAllRanges();
       sel.addRange(r);
+      await settle();
       let ok = false;
-      try { ok = document.execCommand('insertText', false, newText); } catch (e) { ok = false; }
+      try { ok = await insertText(el, newText); } catch (e) { ok = false; }
       if (!ok) {
+        if (el.matches(MANAGED_EDITOR)) return false;
         el.textContent = newText;
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' }));
       }
-      return true;
+      await settle();
+      return sameText(getText(t), newText);
     } finally {
       setTimeout(() => { suppressInput = false; }, 0);
     }
   }
+
+  const EDITOR_REJECTED = 'Este editor no aceptó el cambio. Revisa el texto; Ctrl+Z puede recuperarlo.';
 
   function snapshot(t) {
     return { text: getText(t), html: t.kind === 'ce' ? t.el.innerHTML : null };
   }
 
   /** Vuelve al estado guardado conservando formato: primero el deshacer del navegador, luego el HTML. */
-  function restoreSnapshot(t, snap, steps) {
+  async function restoreSnapshot(t, snap, steps) {
     if (t.kind === 'input') return replaceAllText(t, snap.text);
     const el = t.el;
     suppressInput = true;
@@ -456,11 +482,12 @@ button{font:inherit}
       el.focus({ preventScroll: true });
       for (let i = 0; i < steps + 2 && getText(t) !== snap.text; i++) {
         try { document.execCommand('undo'); } catch (e) { break; }
+        await settle();
       }
-      if (getText(t) !== snap.text) {
-        el.innerHTML = snap.html;
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
-      }
+      if (getText(t) === snap.text) return true;
+      if (el.matches(MANAGED_EDITOR)) return replaceAllText(t, snap.text);
+      el.innerHTML = snap.html;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
       return true;
     } finally {
       setTimeout(() => { suppressInput = false; }, 0);
@@ -471,10 +498,10 @@ button{font:inherit}
     const after = getText(t);
     return {
       text: 'Deshacer',
-      fn: () => {
+      fn: async () => {
         if (!t.el.isConnected) return;
         if (getText(t) !== after) { showToast('El texto cambió después; usa Ctrl+Z.', null, 3000); return; }
-        restoreSnapshot(t, snap, steps);
+        if (!(await restoreSnapshot(t, snap, steps))) showToast(EDITOR_REJECTED, null, 4000);
         scheduleCheck(100);
       }
     };
@@ -612,7 +639,7 @@ button{font:inherit}
     status = 'idle';
     // Solo si sigues en el campo: cambiarlo le devolvería el foco mientras escribes en otro sitio
     if (settings.autoCorrect && lastInputWasTyping && isFocused(t)) {
-      if (autoCorrect(t, text)) return;
+      if (await autoCorrect(t, text)) return;
     }
     render();
     if (panelState.open) renderPanel();
@@ -624,7 +651,7 @@ button{font:inherit}
 
   let lastInputWasTyping = false;
 
-  function autoCorrect(t, text) {
+  async function autoCorrect(t, text) {
     const sel = getSelectionOffsets(t);
     if (!sel || sel.start !== sel.end) return false;
     const caret = sel.start;
@@ -643,12 +670,12 @@ button{font:inherit}
     const done = [];
     for (const e of cands) {
       const rep = e.suggestions[0];
-      if (replaceRange(t, e.offset, e.offset + e.length, rep)) {
-        newCaret += rep.length - e.length;
-        done.push({ original: e.original, rep, offset: e.offset });
-      }
+      if (!(await replaceRange(t, e.offset, e.offset + e.length, rep))) break;
+      newCaret += rep.length - e.length;
+      done.push({ original: e.original, rep, offset: e.offset });
     }
     setCaret(t, newCaret);
+    if (!done.length) return false;
     send({ type: 'stat', field: 'corrections', n: done.length });
     // Ajustar offsets para el botón deshacer (aplicados de derecha a izquierda)
     done.sort((a, b) => a.offset - b.offset);
@@ -657,10 +684,10 @@ button{font:inherit}
     const label = done.length === 1 ? done[0].original + ' → ' + done[0].rep : done.length + ' palabras corregidas';
     showToast(label, {
       text: 'Deshacer',
-      fn: () => {
+      fn: async () => {
         const cur = getText(t);
         for (const d of done.slice().reverse()) {
-          if (cur.substr(d.offset, d.rep.length) === d.rep) replaceRange(t, d.offset, d.offset + d.rep.length, d.original);
+          if (cur.substr(d.offset, d.rep.length) === d.rep) await replaceRange(t, d.offset, d.offset + d.rep.length, d.original);
           reverted.add(d.original.toLowerCase());
         }
         scheduleCheck(100);
@@ -838,12 +865,16 @@ button{font:inherit}
     C.style.top = clamp(top, 8, innerHeight - ch - 8) + 'px';
   }
 
-  function applyError(e) {
+  async function applyError(e, suggestion) {
     const t = active;
-    if (!t || !e.suggestions.length) return false;
+    const rep = suggestion || e.suggestions[0];
+    if (!t || !rep) return false;
     const cur = getText(t);
     if (cur.substr(e.offset, e.length) !== e.original) return false;
-    replaceRange(t, e.offset, e.offset + e.length, e.suggestions[0]);
+    if (!(await replaceRange(t, e.offset, e.offset + e.length, rep))) {
+      showToast(EDITOR_REJECTED, null, 4000);
+      return false;
+    }
     send({ type: 'stat', field: 'corrections', n: 1 });
     return true;
   }
@@ -860,20 +891,17 @@ button{font:inherit}
         ...(e.suggestions.length
           ? e.suggestions.slice(0, 4).map((s) => h('button', {
               class: 'sug', type: 'button', text: s,
-              onclick: () => {
-                const t = active;
-                if (t && getText(t).substr(e.offset, e.length) === e.original) {
-                  replaceRange(t, e.offset, e.offset + e.length, s);
-                  send({ type: 'stat', field: 'corrections', n: 1 });
-                }
-                hideCard(); scheduleCheck(100);
+              onclick: async () => {
+                hideCard();
+                await applyError(e, s);
+                scheduleCheck(100);
               }
             }))
           : [h('span', { class: 'msg', text: 'Sin sugerencia automática' })])
       ]),
       e.message ? h('div', { class: 'msg', text: e.message }) : null,
       h('div', { class: 'row' }, [
-        e.suggestions.length ? h('button', { class: 'btn pri', type: 'button', onclick: () => { applyError(e); hideCard(); scheduleCheck(100); } }, [svg(ICONS.check, 14), 'Corregir']) : null,
+        e.suggestions.length ? h('button', { class: 'btn pri', type: 'button', onclick: async () => { hideCard(); await applyError(e); scheduleCheck(100); } }, [svg(ICONS.check, 14), 'Corregir']) : null,
         h('button', { class: 'btn', type: 'button', text: 'Ignorar', onclick: () => { ignored.add(e.original.trim().toLowerCase()); errors = filterErrors(rawErrors); hideCard(); render(); } }),
         e.type === 'ortografia' && !/\s/.test(e.original.trim())
           ? h('button', { class: 'btn link', type: 'button', text: 'Añadir al diccionario', onclick: async () => {
@@ -938,7 +966,7 @@ button{font:inherit}
     M.style.top = clamp(y - mh - 10, 8, innerHeight - mh - 8) + 'px';
   }
 
-  function correctSelection(t, so) {
+  async function correctSelection(t, so) {
     const list = errors.filter((e) => e.offset >= so.start && e.offset + e.length <= so.end && e.type !== 'estilo' && e.suggestions.length)
       .sort((a, b) => b.offset - a.offset);
     if (!list.length) {
@@ -947,7 +975,11 @@ button{font:inherit}
       return openPanel(target, 'corregir');
     }
     let n = 0;
-    for (const e of list) if (applyError(e)) n++;
+    for (const e of list) {
+      if (!(await applyError(e))) break;
+      n++;
+    }
+    if (n === 0) return;
     showToast(n + (n === 1 ? ' corrección aplicada' : ' correcciones aplicadas'), null, 2500);
     scheduleCheck(100);
   }
@@ -1035,7 +1067,7 @@ button{font:inherit}
     renderPanel();
   }
 
-  function acceptRewrite() {
+  async function acceptRewrite() {
     const st = panelState;
     const t = st.target;
     if (!t || st.result == null) return;
@@ -1050,22 +1082,23 @@ button{font:inherit}
         renderPanel();
         return;
       }
-      replaceAllText(live, st.result);
+      closePanel();
+      if (!(await replaceAllText(live, st.result))) { showToast(EDITOR_REJECTED, undoAction(live, before, 1), 8000); scheduleCheck(200); return; }
     } else {
       let s = t.start;
       if (cur.slice(t.start, t.end) !== t.original) {
         s = cur.indexOf(t.original);
         if (s < 0) { showToast('El texto cambió; vuelve a seleccionarlo.', null, 3000); return; }
       }
-      replaceRange(live, s, s + t.original.length, st.result);
+      closePanel();
+      if (!(await replaceRange(live, s, s + t.original.length, st.result))) { showToast(EDITOR_REJECTED, undoAction(live, before, 1), 8000); scheduleCheck(200); return; }
     }
     send({ type: 'stat', field: 'humanized', n: 1 });
-    closePanel();
     showToast('Texto reemplazado', undoAction(live, before, 1), 6000);
     scheduleCheck(200);
   }
 
-  function correctAll() {
+  async function correctAll() {
     const t = active || (panelState.target && panelState.target.el.isConnected ? { el: panelState.target.el, kind: panelState.target.kind } : null);
     if (!t) return;
     const before = snapshot(t);
@@ -1075,7 +1108,11 @@ button{font:inherit}
     for (const e of list) {
       const cur = getText(t);
       if (cur.substr(e.offset, e.length) !== e.original) continue;
-      replaceRange(t, e.offset, e.offset + e.length, e.suggestions[0]);
+      if (!(await replaceRange(t, e.offset, e.offset + e.length, e.suggestions[0]))) {
+        showToast(EDITOR_REJECTED, undoAction(t, before, n + 1), 8000);
+        scheduleCheck(150);
+        return;
+      }
       n++;
     }
     send({ type: 'stat', field: 'corrections', n });
@@ -1187,8 +1224,8 @@ button{font:inherit}
       }
       else if (!errors.length) body.appendChild(h('div', { class: 'empty' }, [svg(ICONS.check, 16), 'Todo bien: no se encontraron errores.']));
       else {
-        body.appendChild(h('div', { class: 'errs' }, errors.slice().sort((a, b) => a.offset - b.offset).slice(0, 40).map((e) => btn('', 'erri', () => {
-          if (applyError(e)) { scheduleCheck(100); }
+        body.appendChild(h('div', { class: 'errs' }, errors.slice().sort((a, b) => a.offset - b.offset).slice(0, 40).map((e) => btn('', 'erri', async () => {
+          if (await applyError(e)) { scheduleCheck(100); }
         }))));
         const items = body.querySelectorAll('.erri');
         errors.slice().sort((a, b) => a.offset - b.offset).slice(0, 40).forEach((e, k) => {
