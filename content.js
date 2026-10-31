@@ -154,6 +154,7 @@ button{font:inherit}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bigbtn{min-height:46px;border-radius:10px;border:1px solid var(--bd2);background:var(--bg);color:var(--fg);font-size:13px;font-weight:700;cursor:pointer;padding:6px 8px;line-height:1.25}
 .bigbtn:hover{background:var(--bg2)}
+.bigbtn.wide{grid-column:1/-1}
 .bigbtn.hum{border:2px solid var(--g);background:var(--g-bg);color:var(--g-d)}
 @media (prefers-color-scheme: dark){.bigbtn.hum{color:#86efac}}
 .lbl{font-size:11px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em}
@@ -1003,7 +1004,8 @@ button{font:inherit}
     hideMenu();
     panelState.open = true;
     panelState.target = target || currentTarget();
-    panelState.mode = autoMode || panelState.mode || settings.defaultMode;
+    // Traducir, resumir y corregir son acciones puntuales: no se quedan como modo para la próxima vez
+    panelState.mode = autoMode || (CIA.MODES[panelState.mode] ? panelState.mode : settings.defaultMode);
     panelState.level = panelState.level || settings.level;
     panelState.result = null;
     panelState.error = null;
@@ -1180,7 +1182,8 @@ button{font:inherit}
       const fixable = errors.filter((e) => e.type !== 'estilo' && e.suggestions.length).length;
       body.appendChild(h('div', { class: 'big' }, [
         btn('Corregir todo (' + fixable + ')', 'bigbtn', correctAll, null, !fixable),
-        btn('Reemplazar todo (' + modeName + ')', 'bigbtn hum', runRewrite)
+        btn('Reemplazar todo (' + modeName + ')', 'bigbtn hum', runRewrite),
+        btn('Traducir todo (' + settings.translateTo + ')', 'bigbtn wide', () => { st.mode = 'traducir'; runRewrite(); })
       ]));
     } else {
       body.appendChild(h('div', { class: 'msg', text: 'Texto seleccionado: “' + (t.original.length > 80 ? t.original.slice(0, 80) + '…' : t.original) + '”' }));

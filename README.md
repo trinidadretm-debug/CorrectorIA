@@ -18,6 +18,7 @@ Extensión de Google Chrome (Manifest V3) que corrige y reescribe tu texto mient
 - El botón verde con el número de errores (esquina del campo) abre el panel:
   - **Corregir todo**: aplica solo ortografía y gramática y mantiene tu texto.
   - **Reemplazar todo (humanizado)**: la IA reescribe todo el texto para que suene natural. Verás una vista previa con lo que se quita (rojo) y lo que se añade (verde) antes de aceptar. Puedes **Regenerar**, cambiar de modo o **Cancelar**.
+  - **Traducir todo**: traduce el campo completo al idioma de "Traducir a" en Opciones (inglés por defecto), con la misma vista previa. Usa el **Proveedor de IA**.
   - Después de reemplazar aparece **Deshacer**.
 
 **Modo autocorrección (encendido)**
