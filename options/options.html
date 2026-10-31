@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opciones · CorrectorIA</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap topin">
+    <div class="brand">
+      <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <div><h1>CorrectorIA</h1><p>Opciones</p></div>
+    </div>
+    <span id="saved" class="saved" aria-live="polite"></span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="card">
+    <h2>General</h2>
+    <div class="row">
+      <div><div class="t">Autocorrección</div><div class="d">Encendida corrige sola la ortografía mientras escribes. Apagada solo subraya y te deja escoger: corregir o reemplazar todo humanizado.</div></div>
+      <label class="switch"><input type="checkbox" id="autoCorrect"><span></span></label>
+    </div>
+    <div class="row">
+      <div><div class="t">Mini menú al seleccionar texto</div><div class="d">Humanizar, Corregir, Parafrasear, Formal, Resumir y Traducir.</div></div>
+      <label class="switch"><input type="checkbox" id="showSelectionMenu"><span></span></label>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="language">Idioma del texto</label>
+        <select id="language">
+          <option value="auto">Detectar automáticamente</option>
+          <option value="es">Español</option>
+          <option value="en-US">Inglés (EE. UU.)</option>
+          <option value="pt-BR">Portugués (Brasil)</option>
+          <option value="fr">Francés</option>
+          <option value="it">Italiano</option>
+          <option value="de-DE">Alemán</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="translateTo">Traducir a</label>
+        <input id="translateTo" type="text" placeholder="inglés">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Motor de corrección (mientras escribes)</h2>
+    <div class="radios" id="engines"></div>
+    <div class="field">
+      <label for="ltLocalUrl">URL del servidor LanguageTool local</label>
+      <div class="inline">
+        <input id="ltLocalUrl" type="text" placeholder="http://localhost:8081">
+        <button class="btn" id="testLt" type="button">Probar</button>
+      </div>
+      <div id="ltResult" class="result" aria-live="polite"></div>
+    </div>
+    <details>
+      <summary>¿Cómo instalo LanguageTool local (gratis y sin internet)?</summary>
+      <div class="help">
+        <p><b>Con Docker:</b></p>
+        <pre>docker run -d --name languagetool -p 8081:8010 --restart unless-stopped erikvl87/languagetool</pre>
+        <p><b>Con Java (17 o superior):</b> descarga LanguageTool desde languagetool.org, descomprímelo y ejecuta dentro de la carpeta:</p>
+        <pre>java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081 --allow-origin "*"</pre>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Proveedor de IA (humanizar y reescribir)</h2>
+    <div class="field">
+      <label for="aiProvider">Proveedor</label>
+      <select id="aiProvider"></select>
+    </div>
+    <div id="localBadge" class="badge"></div>
+    <div class="field">
+      <label for="pUrl">URL base</label>
+      <input id="pUrl" type="text">
+    </div>
+    <div class="field" id="keyField">
+      <label for="pKey">Clave API</label>
+      <div class="inline">
+        <input id="pKey" type="password" autocomplete="off" spellcheck="false">
+        <button class="btn" id="showKey" type="button">Mostrar</button>
+      </div>
+      <div class="d">Se guarda solo en este navegador y se envía únicamente al proveedor elegido.</div>
+    </div>
+    <div class="field">
+      <label for="pModel">Modelo</label>
+      <div class="inline">
+        <input id="pModel" type="text" list="modelList" spellcheck="false">
+        <datalist id="modelList"></datalist>
+        <button class="btn" id="detect" type="button">Detectar modelos</button>
+      </div>
+    </div>
+    <div class="inline">
+      <button class="btn pri" id="testAi" type="button">Probar conexión</button>
+      <span id="aiResult" class="result" aria-live="polite"></span>
+    </div>
+    <details id="ollamaHelp">
+      <summary>Ollama: error 403 o “no se pudo conectar”</summary>
+      <div class="help">
+        <p>Ollama bloquea por defecto las peticiones de extensiones. Permite el origen y reinicia Ollama:</p>
+        <p><b>Windows</b> (PowerShell, luego cierra y abre Ollama):</p>
+        <pre>setx OLLAMA_ORIGINS "chrome-extension://*"</pre>
+        <p><b>macOS:</b></p>
+        <pre>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"</pre>
+        <p><b>Linux</b> (systemd): <code>sudo systemctl edit ollama</code> y añade:</p>
+        <pre>[Service]
+Environment="OLLAMA_ORIGINS=chrome-extension://*"</pre>
+        <p>Descarga un modelo que escriba bien en español, por ejemplo: <code>ollama pull qwen2.5:7b</code> o <code>ollama pull gemma3:4b</code>.</p>
+      </div>
+    </details>
+    <details id="lmHelp">
+      <summary>LM Studio: cómo activarlo</summary>
+      <div class="help">
+        <p>En LM Studio abre la pestaña <b>Developer</b>, carga un modelo y pulsa <b>Start Server</b>. Activa <b>Enable CORS</b> en los ajustes del servidor. La URL por defecto es <code>http://localhost:1234/v1</code>.</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Reescritura</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="defaultMode">Modo por defecto</label>
+        <select id="defaultMode"></select>
+      </div>
+      <div class="field">
+        <label for="level">Nivel de cambio</label>
+        <div class="inline lvl"><span>Poco</span><input id="level" type="range" min="1" max="3" step="1"><span>Mucho</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Diccionario personal</h2>
+    <div class="d">Palabras que nunca se marcarán como error (nombres, marcas, jerga).</div>
+    <form class="inline" id="dictForm">
+      <label for="dictWord" class="sr">Nueva palabra</label>
+      <input id="dictWord" type="text" placeholder="Escribe una palabra">
+      <button class="btn pri" type="submit">Añadir</button>
+    </form>
+    <ul class="tags" id="dictList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Sitios desactivados</h2>
+    <div class="d">CorrectorIA no funcionará en estos sitios.</div>
+    <form class="inline" id="siteForm">
+      <label for="siteName" class="sr">Sitio</label>
+      <input id="siteName" type="text" placeholder="ejemplo.com">
+      <button class="btn pri" type="submit">Añadir</button>
+    </form>
+    <ul class="tags" id="siteList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Atajos de teclado</h2>
+    <table class="keys">
+      <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>Encender o apagar la autocorrección</td></tr>
+      <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>Humanizar el texto seleccionado o el campo actual</td></tr>
+      <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Corregir todo el campo actual</td></tr>
+    </table>
+    <button class="btn" id="shortcuts" type="button">Cambiar atajos</button>
+  </section>
+
+  <section class="card">
+    <h2>Privacidad</h2>
+    <ul class="priv">
+      <li><b>100 % local:</b> diccionario interno, LanguageTool local, Ollama y LM Studio. Tu texto no sale de tu PC.</li>
+      <li><b>En línea:</b> LanguageTool público, OpenAI, Claude, Gemini, OpenRouter y Groq reciben el texto que se revisa o reescribe.</li>
+      <li>No se revisan los campos que se identifican como contraseña, tarjeta, código de seguridad o documento de identidad. Un campo mal etiquetado podría no reconocerse: en esos sitios, desactiva la extensión.</li>
+      <li>Si el motor elegido falla, solo se usa el diccionario interno: el texto nunca va a otro servicio.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Copia de seguridad</h2>
+    <div class="inline">
+      <button class="btn" id="export" type="button">Exportar configuración</button>
+      <label class="btn" for="importFile">Importar configuración</label>
+      <input id="importFile" type="file" accept="application/json" class="sr">
+      <button class="btn danger" id="reset" type="button">Restablecer</button>
+    </div>
+    <div class="d">El archivo exportado incluye tus claves API: guárdalo en un lugar seguro.</div>
+  </section>
+</main>
+<script src="../shared.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

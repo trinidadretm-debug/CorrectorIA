@@ -1,0 +1,6 @@
+.claude/
+node_modules/
+*.zip
+*.crx
+*.pem
+correctoria-config.json

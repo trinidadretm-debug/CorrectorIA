@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "CorrectorIA",
+  "short_name": "CorrectorIA",
+  "version": "1.1.0",
+  "description": "Corrector ortográfico y reescritor con diccionario interno sin internet, IA local (Ollama, LM Studio), APIs y LanguageTool.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "CorrectorIA",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["shared.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "commands": {
+    "toggle-auto": {
+      "suggested_key": { "default": "Alt+Shift+A" },
+      "description": "Activar o apagar la autocorrección"
+    },
+    "humanize": {
+      "suggested_key": { "default": "Alt+Shift+H" },
+      "description": "Humanizar el texto seleccionado o el campo actual"
+    },
+    "correct-all": {
+      "suggested_key": { "default": "Alt+Shift+C" },
+      "description": "Corregir todo el campo actual"
+    }
+  }
+}
