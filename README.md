@@ -2,6 +2,27 @@
 
 Extensión de Google Chrome (Manifest V3) que corrige y reescribe tu texto mientras escribes en cualquier sitio web: Facebook, Instagram web, X, LinkedIn, WhatsApp Web, Gmail, foros y formularios. Incluye un diccionario interno que funciona sin internet, y admite IA local o por API.
 
+![Vista previa de un texto humanizado con CorrectorIA](docs/capturas/humanizar.png)
+
+**[Guía de uso con capturas](docs/GUIA.md)**
+
+<details>
+<summary><b>Más capturas: errores, sugerencias y traducción</b></summary>
+
+**Errores subrayados mientras escribes:**
+
+![Errores subrayados](docs/capturas/subrayado.png)
+
+**Sugerencia al hacer clic en una palabra:**
+
+![Tarjeta de sugerencia](docs/capturas/tarjeta.png)
+
+**Traducir todo el campo:**
+
+![Traducción al inglés](docs/capturas/traducir.png)
+
+</details>
+
 ## Instalación
 
 1. Guarda la carpeta `CorrectorIA` en un lugar fijo (no la borres después).
@@ -108,6 +129,7 @@ content.js           Subrayado, tarjeta, panel, autocorrección y mini menú
 popup/               Ventana del ícono
 options/             Página de opciones
 icons/               Íconos
+docs/                Guía de uso y capturas
 tests/               Pruebas sin dependencias: node tests/run.js
 PRIVACY.md           Política de privacidad
 vendor/              nspell 2.1.5 (corrector del motor interno, MIT)
