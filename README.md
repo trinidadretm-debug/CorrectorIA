@@ -135,3 +135,7 @@ PRIVACY.md           Política de privacidad
 vendor/              nspell 2.1.5 (corrector del motor interno, MIT)
 dict/                Diccionarios Hunspell es y en, con sus licencias
 ```
+
+## Licencia
+
+El código de CorrectorIA usa la licencia [MIT](LICENSE). Los componentes de terceros conservan las suyas: nspell es MIT (en `vendor/`), el diccionario español es [GPL/LGPL/MPL](dict/LICENSE-es.txt) y el inglés, [MIT/BSD](dict/LICENSE-en.txt).
